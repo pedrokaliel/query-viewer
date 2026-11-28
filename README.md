@@ -43,7 +43,7 @@ include/   cabeçalhos (.h)
 src/       código-fonte (.c)
 data/      arquivos .bin gerados pelo programa
 scripts/   script.txt com comandos de teste
-Makefile
+complila
 ```
 
 | Módulo | Responsabilidade |
