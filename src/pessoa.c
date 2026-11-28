@@ -4,7 +4,8 @@
 #include "pessoa.h"
 #include "pet.h"
 
-/* Coloca o valor no campo. Devolve 0 se o campo nao existe. */
+
+/* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe. */
 static int preencher(Pessoa *p, const char *campo, const char *valor)
 {
     if      (strcmp(campo, "codigo") == 0)          p->codigo = atoi(valor);
@@ -16,6 +17,8 @@ static int preencher(Pessoa *p, const char *campo, const char *valor)
     return 1;
 }
 
+/* Formato dd/mm/aaaa com exatamente 10 caracteres. Nao confere dia por mes
+   nem ano bissexto (31/02 passa). */
 static int data_valida(const char *d)
 {
     int dia, mes, ano, n = 0;
@@ -23,7 +26,7 @@ static int data_valida(const char *d)
     return n == 10 && dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12 && ano >= 1900;
 }
 
-/* Devolve a mensagem de erro, ou NULL se a pessoa esta ok. */
+/* Devolve a mensagem de erro, ou NULL se o registro esta ok. */
 static const char *validar(Pessoa *p)
 {
     if (p->codigo <= 0 || p->nome[0] == '\0' || p->data_nascimento[0] == '\0')
@@ -33,6 +36,7 @@ static const char *validar(Pessoa *p)
     return NULL;
 }
 
+/* Monta o registro zerado, valida, checa codigo duplicado e so entao insere. */
 static void inserir(Comando *c, Lista *pessoas)
 {
     Pessoa p = {0};
@@ -55,6 +59,8 @@ static void inserir(Comando *c, Lista *pessoas)
     printf("  Pessoa inserida.\n");
 }
 
+/* Altera uma copia e so grava no original se tudo passar (tudo ou nada).
+   O codigo e a chave, por isso nao pode ser alterado. */
 static void alterar(Comando *c, Lista *pessoas)
 {
     No *no = lista_buscar(pessoas, c->where_codigo);
@@ -81,7 +87,7 @@ static void alterar(Comando *c, Lista *pessoas)
     printf("  Pessoa alterada.\n");
 }
 
-/* Nao remove pessoa que ainda tem pets. */
+/* Bloqueia a remocao se algum pet ainda aponta pra essa pessoa. */
 static void remover(Comando *c, Lista *pessoas, Lista *pets)
 {
     No *no = lista_buscar(pessoas, c->where_codigo);
@@ -99,12 +105,17 @@ static void remover(Comando *c, Lista *pessoas, Lista *pets)
     printf("  Pessoa removida.\n");
 }
 
+/* Recebe void* pra bater com o callback da arvore. */
 static void mostrar(void *dado)
 {
     Pessoa *p = dado;
     printf("  %d | %s | %s | %s | %s\n", p->codigo, p->nome, p->fone, p->data_nascimento, p->endereco);
 }
 
+
+
+/* Sem order by imprime na ordem da lista. Com order by joga os registros
+   numa arvore (chave = nome) e imprime em ordem, sem mexer na lista. */
 static void selecionar(Comando *c, Lista *pessoas)
 {
     NoArvore *raiz = NULL;
@@ -119,10 +130,12 @@ static void selecionar(Comando *c, Lista *pessoas)
     arvore_liberar(raiz);
 }
 
+/* Unica funcao publica do modulo: despacha pela letra da operacao. */
 void pessoa_executar(Comando *c, Lista *pessoas, Lista *pets)
 {
     if      (c->operacao == 'I') inserir(c, pessoas);
     else if (c->operacao == 'U') alterar(c, pessoas);
     else if (c->operacao == 'D') remover(c, pessoas, pets);
-    else                         selecionar(c, pessoas);
+    else if (c->operacao == 'S') selecionar(c, pessoas);
+    else printf("  Erro: operacao desconhecida.\n");
 }

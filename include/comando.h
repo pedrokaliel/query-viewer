@@ -31,6 +31,7 @@ typedef struct {
 } Fila;
 
 void fila_enfileirar(Fila *f, Comando *c);
+
 int  fila_desenfileirar(Fila *f, Comando *saida);   /* 0 se a fila esta vazia */
 
 int  validar_comando(Comando *c);                   /* 1 = valido */

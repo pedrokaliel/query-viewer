@@ -6,11 +6,13 @@
 #include "tipo_pet.h"
 #include "pet.h"
 
-#define ARQ_PESSOAS   "pessoas.bin"
-#define ARQ_TIPOS_PET "tipos_pet.bin"
-#define ARQ_PETS      "pets.bin"
+#define ARQ_PESSOAS   "data/pessoas.bin"
+#define ARQ_TIPOS_PET "data/tipos_pet.bin"
+#define ARQ_PETS      "data/pets.bin"
 
-/* Le o script (arquivo ou teclado) e poe cada linha na fila de comandos. */
+
+/* Le os comandos (de arquivo ou do teclado) e enfileira um por linha.
+   Nao valida nada aqui, so coleta. "ordem" guarda a posicao no script. */
 static void ler_script(Fila *fila)
 {
     char linha[TAM_DESC], nome_arquivo[100];
@@ -19,7 +21,7 @@ static void ler_script(Fila *fila)
 
     printf("1 - ler script de arquivo\n2 - digitar script\nEscolha: ");
     scanf("%d", &opcao);
-    while (getchar() != '\n');
+    while (getchar() != '\n');  /* limpa o resto da linha, senao o fgets seguinte leria so esse Enter */
 
     if (opcao == 1) {
         printf("Nome do arquivo: ");
@@ -34,7 +36,7 @@ static void ler_script(Fila *fila)
         printf("Digite um comando por linha (linha vazia termina):\n");
     }
 
-    while (fgets(linha, sizeof(linha), entrada)) {
+    while (fgets(linha, sizeof(linha), entrada)) {  /* no teclado, linha vazia encerra; no arquivo, so ignora */
         Comando c = {0};
         linha[strcspn(linha, "\r\n")] = '\0';
         if (linha[0] == '\0') {
@@ -48,7 +50,8 @@ static void ler_script(Fila *fila)
     if (entrada != stdin) fclose(entrada);
 }
 
-/* Esvazia a fila de comandos: joga fora os invalidos e separa os validos por tabela. */
+/* Esvazia a fila geral: descarta os invalidos e manda cada valido
+   pra fila da sua tabela. */
 static void separar_comandos(Fila *fila, Fila *f_pessoa, Fila *f_tipo, Fila *f_pet)
 {
     Comando c;
@@ -65,8 +68,9 @@ static void separar_comandos(Fila *fila, Fila *f_pessoa, Fila *f_tipo, Fila *f_p
     }
 }
 
-/* Das tres filas, devolve a que tem o comando mais antigo do script (NULL se todas vazias).
-   Assim os comandos rodam na ordem em que foram escritos. */
+/* Devolve a fila cujo primeiro comando tem a menor "ordem". Como cada
+   fila ja esta em ordem, comparar as tres frentes basta pra executar tudo
+   na sequencia original do script (tipo um merge). */
 static Fila *proxima_fila(Fila *f_pessoa, Fila *f_tipo, Fila *f_pet)
 {
     Fila *filas[3] = {f_pessoa, f_tipo, f_pet};
@@ -116,6 +120,6 @@ int main(void)
     printf("\nDados salvos.\n");
 
     printf("Pressione Enter para sair...");
-    getchar();          /* evita que a janela feche antes de voce ler */
+    getchar();
     return 0;
 }

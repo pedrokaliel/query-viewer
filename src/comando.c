@@ -4,8 +4,8 @@
 #include <ctype.h>
 #include "comando.h"
 
-/* ================= FILA ================= */
 
+/* Entra no fim da fila. O comando e copiado pro no. */
 void fila_enfileirar(Fila *f, Comando *c)
 {
     NoFila *no = malloc(sizeof(NoFila));
@@ -16,20 +16,19 @@ void fila_enfileirar(Fila *f, Comando *c)
     f->fim = no;
 }
 
+/* Tira do inicio. Devolve 0 se a fila ja estava vazia. */
 int fila_desenfileirar(Fila *f, Comando *saida)
 {
     NoFila *no = f->ini;
     if (no == NULL) return 0;
     *saida = no->cmd;
     f->ini = no->prox;
-    if (f->ini == NULL) f->fim = NULL;
+    if (f->ini == NULL) f->fim = NULL;  /* fila vazia: o fim tambem precisa zerar, senao apontaria pra no liberado */
     free(no);
     return 1;
-}
+} 
 
-/* ================= AUXILIARES ================= */
-
-/* tira espacos do comeco e do fim */
+/* Tira espacos do comeco e do fim, alterando a propria string. */
 static void aparar(char *s)
 {
     int fim = strlen(s);
@@ -38,10 +37,10 @@ static void aparar(char *s)
 
     int ini = 0;
     while (isspace((unsigned char)s[ini])) ini++;
-    memmove(s, s + ini, strlen(s + ini) + 1);
+    memmove(s, s + ini, strlen(s + ini) + 1);  /* memmove porque origem e destino se sobrepoem */
 }
 
-/* 'joao' -> joao */
+/* 'joao' vira joao. So mexe se tiver aspas simples nas duas pontas. */
 static void tirar_aspas(char *s)
 {
     int n = strlen(s);
@@ -51,13 +50,14 @@ static void tirar_aspas(char *s)
     }
 }
 
-/* Divide "1, 'rua b, nr 2', 3" nas virgulas (ignorando as que estao entre aspas).
-   Devolve a quantidade de itens (ou -1 se passar do maximo). */
+/* Divide a lista nas virgulas, ignorando as que estao dentro de aspas
+   (ex: "1, 'rua b, nr 2', 3" da 3 itens). Devolve a quantidade, ou -1
+   se passar de MAX_CAMPOS. Cada item sai aparado, mas ainda com aspas. */
 static int separar(const char *texto, char itens[][TAM_TEXTO])
 {
     int qtd = 0, j = 0, aspas = 0;
 
-    for (const char *p = texto; ; p++) {
+    for (const char *p = texto; ; p++) {  /* percorre ate o \0 inclusive; quem encerra e o break */
         if ((*p == ',' && !aspas) || *p == '\0') {
             itens[qtd][j] = '\0';
             aparar(itens[qtd]);
@@ -73,11 +73,12 @@ static int separar(const char *texto, char itens[][TAM_TEXTO])
     return qtd;
 }
 
-/* ================= VALIDACAO ================= */
 /* Em cada sscanf, o %n guarda quantos caracteres foram lidos; so e > 0 se o
    comando casou com o formato inteiro. Depois conferimos se nao sobrou nada. */
 
-/* insert into tabela(campo1, campo2) values(valor1, valor2) */
+/* insert into tabela (campos) values (valores)
+   O %n guarda quantos caracteres o sscanf consumiu. Fica 0 se o formato
+   nao casou, e t[n] precisa ser o fim da string pra nao sobrar lixo. */
 static int validar_insert(Comando *c, const char *t)
 {
     char campos[200], valores[300];
@@ -93,7 +94,9 @@ static int validar_insert(Comando *c, const char *t)
     return 1;
 }
 
-/* update tabela set campo1 = valor1, campo2 = valor2 where codigo = N */
+/* update tabela set campo = valor, ... where codigo = N
+   Primeiro separa o where (obrigatorio) e corta a string ali, depois
+   divide o resto em itens "campo = valor". */
 static int validar_update(Comando *c, char *t)
 {
     char itens[MAX_CAMPOS][TAM_TEXTO];
@@ -124,7 +127,7 @@ static int validar_update(Comando *c, char *t)
     return 1;
 }
 
-/* delete from tabela where codigo = N */
+/* delete from tabela where codigo = N (where obrigatorio) */
 static int validar_delete(Comando *c, const char *t)
 {
     int n = 0;
@@ -134,7 +137,13 @@ static int validar_delete(Comando *c, const char *t)
     return n > 0 && t[n] == '\0';
 }
 
-/* select * from tabela [where codigo = N] [order by nome] */
+
+/* Quatro formas, testadas da mais longa pra mais curta, com n zerado
+   entre as tentativas:
+     select * from T where codigo = N order by nome
+     select * from T where codigo = N
+     select * from T order by nome
+     select * from T */
 static int validar_select(Comando *c, const char *t)
 {
     int n = 0;
@@ -155,6 +164,10 @@ static int validar_select(Comando *c, const char *t)
     return n > 0 && t[n] == '\0';
 }
 
+
+/* Validacao sintatica: confere a forma do comando e se a tabela existe,
+   preenchendo o Comando (operacao, tabela, campos, where...). Trabalha numa
+   copia pra descricao original continuar intacta pro main imprimir. */
 int validar_comando(Comando *c)
 {
     char t[TAM_DESC];
@@ -163,6 +176,7 @@ int validar_comando(Comando *c)
     strcpy(t, c->descricao);
     aparar(t);
     int n = strlen(t);
+    /* todo comando termina com ; */
     if (n == 0 || t[n - 1] != ';') return 0;       /* precisa terminar com ; */
     t[n - 1] = '\0';
     aparar(t);
@@ -171,13 +185,14 @@ int validar_comando(Comando *c)
     c->tem_where = 0;
     c->ordenar = 0;
 
+    /* escolhe o validador pelo comeco do comando */
     if      (strncmp(t, "insert into ", 12) == 0) { c->operacao = 'I'; ok = validar_insert(c, t); }
     else if (strncmp(t, "update ", 7) == 0)       { c->operacao = 'U'; ok = validar_update(c, t); }
     else if (strncmp(t, "delete from ", 12) == 0) { c->operacao = 'D'; ok = validar_delete(c, t); }
     else if (strncmp(t, "select ", 7) == 0)       { c->operacao = 'S'; ok = validar_select(c, t); }
     else return 0;
 
-    return ok && (strcmp(c->tabela, "pessoa") == 0 ||
+    return ok && (strcmp(c->tabela, "pessoa") == 0 ||  /* so aceita as tres tabelas conhecidas */
                   strcmp(c->tabela, "tipo_pet") == 0 ||
                   strcmp(c->tabela, "pet") == 0);
 }
