@@ -8,13 +8,24 @@
 #include "pet.h"
 
 
-/* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe. */
+/* Copia o texto pro campo, mas so se couber inteiro. Com strncpy o valor era
+   cortado em silencio ANTES da validacao: "04/10/20022" virava "04/10/2002" e
+   passava. Agora valor grande demais e recusado, nao cortado. */
+static int copiar(char *dest, size_t tam, const char *valor)
+{
+    if (strlen(valor) >= tam) return 0;
+    strcpy(dest, valor);
+    return 1;
+}
+
+/* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe (ou, na
+   data, se o valor nao cabe no campo). */
 static int preencher(Pessoa *p, const char *campo, const char *valor)
 {
     if      (strcmp(campo, "codigo") == 0)          p->codigo = atoi(valor);
     else if (strcmp(campo, "nome") == 0)            strncpy(p->nome, valor, sizeof(p->nome) - 1);
     else if (strcmp(campo, "fone") == 0)            strncpy(p->fone, valor, sizeof(p->fone) - 1);
-    else if (strcmp(campo, "data_nascimento") == 0) strncpy(p->data_nascimento, valor, sizeof(p->data_nascimento) - 1);
+    else if (strcmp(campo, "data_nascimento") == 0) return copiar(p->data_nascimento, sizeof(p->data_nascimento), valor);
     else if (strcmp(campo, "endereco") == 0)        strncpy(p->endereco, valor, sizeof(p->endereco) - 1);
     else return 0;
     return 1;
@@ -39,6 +50,15 @@ static int data_valida(const char *d)
     /* hoje e a data viram um numero aaaammdd, comparar fica um <= so */
     int ate_hoje = ano_hoje * 10000 + (hoje->tm_mon + 1) * 100 + hoje->tm_mday;
 
+    /* O %d aceita espaco e sinal (" 4/10/2002", "+4/10/2002" tinham 10
+       caracteres e passavam), entao antes do sscanf confere caractere por
+       caractere: digitos nas posicoes certas e barras no 3o e no 6o. */
+    if (strlen(d) != 10) return 0;
+    for (int i = 0; i < 10; i++) {
+        if (i == 2 || i == 5) { if (d[i] != '/') return 0; }
+        else if (!isdigit((unsigned char)d[i])) return 0;
+    }
+
     sscanf(d, "%d/%d/%d%n", &dia, &mes, &ano, &n);
     if (n != 10 || mes < 1 || mes > 12) return 0;   /* se o sscanf falhou, n e 0 e sai aqui */
     if (ano < ano_hoje - 120) return 0;
@@ -49,14 +69,20 @@ static int data_valida(const char *d)
     return ano * 10000 + mes * 100 + dia <= ate_hoje;
 }
 
-/* So letras e espaco. Byte >= 128 e pedaco de letra acentuada em UTF-8, entao
-   deixa passar (senao nome com acento seria barrado). */
+/* So letras e espaco, e precisa ter pelo menos uma letra: antes "   " passava
+   (o nome nao era vazio e espaco era permitido) e a pessoa ficava sem nome.
+   Byte >= 128 e pedaco de letra acentuada em UTF-8, entao conta como letra. */
 static int nome_valido(const char *s)
 {
-    for (; *s; s++)
-        if (!isalpha((unsigned char)*s) && *s != ' ' && (unsigned char)*s < 128)
-            return 0;
-    return 1;
+    int tem_letra = 0;
+
+    for (; *s; s++) {
+        if (isalpha((unsigned char)*s) || (unsigned char)*s >= 128)
+            tem_letra = 1;
+        else if (*s != ' ')
+            return 0;                  /* numero, simbolo, tab... */
+    }
+    return tem_letra;
 }
 
 /* Devolve a mensagem de erro, ou NULL se o registro esta ok. */
@@ -65,7 +91,7 @@ static const char *validar(Pessoa *p)
     if (p->codigo <= 0 || p->nome[0] == '\0' || p->data_nascimento[0] == '\0')
         return "campos obrigatorios: codigo, nome, data_nascimento";
     if (!nome_valido(p->nome))
-        return "nome deve ter apenas letras";
+        return "nome deve ter apenas letras e espacos (pelo menos uma letra)";
     if (!data_valida(p->data_nascimento))
         return "data_nascimento invalida (dd/mm/aaaa, existente, nao futura, max. 120 anos)";
     return NULL;
@@ -79,7 +105,7 @@ static void inserir(Comando *c, Lista *pessoas)
 
     for (int i = 0; i < c->qtd; i++) {
         if (!preencher(&p, c->campos[i], c->valores[i])) {
-            printf("  Erro: campo '%s' nao existe.\n", c->campos[i]);
+            printf("  Erro: campo '%s' nao existe ou o valor e invalido.\n", c->campos[i]);
             return;
         }
     }

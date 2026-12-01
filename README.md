@@ -33,7 +33,7 @@ select * from <tabela> [where codigo = <N>] [order by nome];
 - `codigo` é a chave: único e imutável.
 - Pessoa: `codigo`, `nome` e `data_nascimento` são obrigatórios.
 - Nome só aceita letras e espaços (acentos ok).
-- Data precisa existir (confere dias por mês e ano bissexto), não pode ser futura e a idade máxima é 120 anos.
+- Data no formato exato `dd/mm/aaaa` (só dígitos e barras), precisa existir (confere dias por mês e ano bissexto), não pode ser futura e a idade máxima é 120 anos.
 - Campos `codigo*` só aceitam números (até 9 dígitos).
 - Pet: só entra (ou muda de dono/tipo) se a pessoa e o tipo existirem.
 - Não remove pessoa que ainda tem pets, nem tipo em uso por algum pet.
