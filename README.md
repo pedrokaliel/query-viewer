@@ -60,9 +60,14 @@ complila
 
 ## Como compilar e rodar
 
+Rode o comando 
 ```
-make
-./pets
+gcc -Wall -Wextra -Iinclude -o [nome] src/*.c
+```
+
+Após isso 
+```
+[nome].exe
 ```
 
 O programa mostra um menu e volta a ele depois de cada ação, até você escolher `0`:
