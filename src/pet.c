@@ -2,6 +2,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "pet.h"
+#include "tabela.h"
+#include "pessoa.h"
+#include "tipo_pet.h"
 
 /* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe.
    "codigo_cli" e sinonimo de "codigo_pes". */
@@ -94,20 +97,63 @@ static void remover(Comando *c, Lista *pets)
     printf("  Pet removido.\n");
 }
 
-/* Recebe void* pra bater com o callback da arvore. */
-static void mostrar(void *dado)
+/* O mostrar so recebe o registro (e a assinatura que a arvore exige), nao tem
+   como receber as listas nem a tabela por parametro. Entao o selecionar deixa
+   tudo isso aqui, guardado, enquanto o select roda. */
+static Lista *pessoas_sel, *tipos_sel;
+static Tabela tab;
+
+/* Transforma um pet nas 4 celulas da tabela. Dono e tipo viram "nome (codigo)",
+   procurados nas listas (tipo um join). buf guarda os textos que nao existem
+   prontos na struct: [0] codigo, [1] dono, [2] tipo. "?" se nao achar. */
+static void celulas(Pet *p, char buf[][64], const char *cel[])
 {
-    Pet *p = dado;
-    printf("  %d | dono: %d | %s | tipo: %d\n", p->codigo, p->codigo_pes, p->nome, p->codigo_tipo);
+    No *dono = lista_buscar(pessoas_sel, p->codigo_pes);
+    No *tipo = lista_buscar(tipos_sel, p->codigo_tipo);
+
+    snprintf(buf[0], 64, "%d", p->codigo);
+    snprintf(buf[1], 64, "%s (%d)", dono ? ((Pessoa *)dono->dado)->nome : "?", p->codigo_pes);
+    snprintf(buf[2], 64, "%s (%d)", tipo ? ((TipoPet *)tipo->dado)->descricao : "?", p->codigo_tipo);
+    cel[0] = buf[0];
+    cel[1] = p->nome;
+    cel[2] = buf[1];
+    cel[3] = buf[2];
 }
 
-/* Sem order by imprime na ordem da lista. Com order by joga os registros
-   numa arvore (chave = nome) e imprime em ordem, sem mexer na lista. */
-static void selecionar(Comando *c, Lista *pets)
+/* Recebe void* pra bater com o callback da arvore. Imprime uma linha da tabela. */
+static void mostrar(void *dado)
 {
-    NoArvore *raiz = NULL;
+    char buf[3][64];
+    const char *cel[4];
 
-    for (No *no = pets->ini; no; no = no->prox) {
+    celulas(dado, buf, cel);
+    tab_linha(&tab, cel);
+}
+
+/* Mesmo esquema dos outros selects: 1a passada mede as colunas, 2a imprime
+   (direto ou pela arvore, se tiver order by nome). */
+static void selecionar(Comando *c, Lista *pets, Lista *pessoas, Lista *tipos)
+{
+    static const char *titulos[] = {"Codigo", "Nome", "Dono", "Tipo"};
+    NoArvore *raiz = NULL;
+    char buf[3][64];
+    const char *cel[4];
+    int achou = 0;
+
+    pessoas_sel = pessoas;
+    tipos_sel = tipos;
+
+    tab_iniciar(&tab, 4, titulos);
+    for (No *no = pets->ini; no; no = no->prox) {            /* 1a passada */
+        Pet *p = no->dado;
+        if (c->tem_where && p->codigo != c->where_codigo) continue;
+        celulas(p, buf, cel);
+        tab_medir(&tab, cel);
+        achou++;
+    }
+
+    tab_cabecalho(&tab);
+    for (No *no = pets->ini; no; no = no->prox) {            /* 2a passada */
         Pet *p = no->dado;
         if (c->tem_where && p->codigo != c->where_codigo) continue;
         if (c->ordenar) raiz = arvore_inserir(raiz, p->nome, p);
@@ -115,6 +161,7 @@ static void selecionar(Comando *c, Lista *pets)
     }
     arvore_percorrer(raiz, mostrar);
     arvore_liberar(raiz);
+    tab_rodape(&tab, achou);
 }
 
 /* Unica funcao publica do modulo: despacha pela letra da operacao. */
@@ -123,6 +170,6 @@ void pet_executar(Comando *c, Lista *pets, Lista *pessoas, Lista *tipos)
     if      (c->operacao == 'I') inserir(c, pets, pessoas, tipos);
     else if (c->operacao == 'U') alterar(c, pets, pessoas, tipos);
     else if (c->operacao == 'D') remover(c, pets);
-    else if (c->operacao == 'S') selecionar(c, pets);
+    else if (c->operacao == 'S') selecionar(c, pets, pessoas, tipos);
     else printf("  Erro: operacao desconhecida.\n");
 }

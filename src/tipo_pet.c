@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "tipo_pet.h"
+#include "tabela.h"
 #include "pet.h"
 
 /* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe.
@@ -99,20 +100,48 @@ static void remover(Comando *c, Lista *tipos, Lista *pets)
     printf("  Tipo de pet removido.\n");
 }
 
-/* Recebe void* pra bater com o callback da arvore. */
-static void mostrar(void *dado)
+/* Tabela do select (static porque o mostrar so recebe o registro, vindo da arvore). */
+static Tabela tab;
+
+/* Transforma um tipo nas 2 celulas da tabela. "cod" e o buffer pro codigo virar texto. */
+static void celulas(TipoPet *t, char *cod, const char *cel[])
 {
-    TipoPet *t = dado;
-    printf("  %d | %s\n", t->codigo, t->descricao);
+    snprintf(cod, 12, "%d", t->codigo);
+    cel[0] = cod;
+    cel[1] = t->descricao;
 }
 
-/* Sem order by imprime na ordem da lista. Com order by joga os registros
-   numa arvore (chave = descricao) e imprime em ordem, sem mexer na lista. */
+/* Recebe void* pra bater com o callback da arvore. Imprime uma linha da tabela. */
+static void mostrar(void *dado)
+{
+    char cod[12];
+    const char *cel[2];
+
+    celulas(dado, cod, cel);
+    tab_linha(&tab, cel);
+}
+
+/* Mesmo esquema do select de pessoa: 1a passada mede as colunas, 2a imprime.
+   O "nome" do tipo e a descricao, entao e ela a chave da arvore no order by. */
 static void selecionar(Comando *c, Lista *tipos)
 {
+    static const char *titulos[] = {"Codigo", "Descricao"};
     NoArvore *raiz = NULL;
+    char cod[12];
+    const char *cel[2];
+    int achou = 0;
 
-    for (No *no = tipos->ini; no; no = no->prox) {
+    tab_iniciar(&tab, 2, titulos);
+    for (No *no = tipos->ini; no; no = no->prox) {           /* 1a passada */
+        TipoPet *t = no->dado;
+        if (c->tem_where && t->codigo != c->where_codigo) continue;
+        celulas(t, cod, cel);
+        tab_medir(&tab, cel);
+        achou++;
+    }
+
+    tab_cabecalho(&tab);
+    for (No *no = tipos->ini; no; no = no->prox) {           /* 2a passada */
         TipoPet *t = no->dado;
         if (c->tem_where && t->codigo != c->where_codigo) continue;
         if (c->ordenar) raiz = arvore_inserir(raiz, t->descricao, t);
@@ -120,6 +149,7 @@ static void selecionar(Comando *c, Lista *tipos)
     }
     arvore_percorrer(raiz, mostrar);
     arvore_liberar(raiz);
+    tab_rodape(&tab, achou);
 }
 
 /* Unica funcao publica do modulo: despacha pela letra da operacao. */

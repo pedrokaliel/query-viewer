@@ -16,5 +16,6 @@ void lista_salvar(Lista *l, const char *arquivo);
 void lista_inserir(Lista *l, void *dado);
 void lista_remover(Lista *l, No *no);
 No *lista_buscar(Lista *l, int codigo);
+void lista_liberar(Lista *l);
 
 #endif

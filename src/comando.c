@@ -73,6 +73,21 @@ static int separar(const char *texto, char itens[][TAM_TEXTO])
     return qtd;
 }
 
+/* Campo que comeca com "codigo" so aceita numero (1 a 9 digitos). Antes o atoi
+   aceitava "8x" como 8 e estourava com numero muito grande. Fica aqui porque
+   assim vale pras tres tabelas de uma vez. */
+static int codigos_ok(Comando *c)
+{
+    for (int i = 0; i < c->qtd; i++) {
+        if (strncmp(c->campos[i], "codigo", 6) != 0) continue;
+        int len = strlen(c->valores[i]);
+        if (len == 0 || len > 9) return 0;
+        for (int j = 0; j < len; j++)
+            if (!isdigit((unsigned char)c->valores[i][j])) return 0;
+    }
+    return 1;
+}
+
 /* Em cada sscanf, o %n guarda quantos caracteres foram lidos; so e > 0 se o
    comando casou com o formato inteiro. Depois conferimos se nao sobrou nada. */
 
@@ -192,7 +207,9 @@ int validar_comando(Comando *c)
     else if (strncmp(t, "select ", 7) == 0)       { c->operacao = 'S'; ok = validar_select(c, t); }
     else return 0;
 
-    return ok && (strcmp(c->tabela, "pessoa") == 0 ||  /* so aceita as tres tabelas conhecidas */
-                  strcmp(c->tabela, "tipo_pet") == 0 ||
-                  strcmp(c->tabela, "pet") == 0);
+    /* so passa se a tabela existe e os codigos sao numeros de verdade */
+    return ok && codigos_ok(c) &&
+           (strcmp(c->tabela, "pessoa") == 0 ||
+            strcmp(c->tabela, "tipo_pet") == 0 ||
+            strcmp(c->tabela, "pet") == 0);
 }

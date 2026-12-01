@@ -74,3 +74,17 @@ void lista_salvar(Lista *l, const char *arquivo)
         fwrite(no->dado, l->tam, 1, f);
     fclose(f);
 }
+
+/* Devolve toda a memoria da lista: pra cada no, a copia do registro e o
+   proprio no. So e chamada no fim do programa, depois de salvar. */
+void lista_liberar(Lista *l)
+{
+    No *no = l->ini;
+    while (no != NULL) {
+        No *prox = no->prox;   /* guarda antes, depois do free nao da mais pra ler */
+        free(no->dado);
+        free(no);
+        no = prox;
+    }
+    l->ini = l->fim = NULL;
+}
