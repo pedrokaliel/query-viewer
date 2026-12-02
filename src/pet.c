@@ -6,8 +6,7 @@
 #include "pessoa.h"
 #include "tipo_pet.h"
 
-/* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe.
-   "codigo_cli" e sinonimo de "codigo_pes". */
+/* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe. */
 static int preencher(Pet *p, const char *campo, const char *valor)
 {
     if      (strcmp(campo, "codigo") == 0)      p->codigo = atoi(valor);
@@ -51,13 +50,12 @@ static void inserir(Comando *c, Lista *pets, Lista *pessoas, Lista *tipos)
         printf("  Erro: %s.\n", erro);
         return;
     }
-    lista_inserir(pets, &p);
+    if (!lista_inserir(pets, &p)) return;
     printf("  Pet inserido.\n");
 }
 
 
-/* Altera uma copia e so grava no original se tudo passar (tudo ou nada).
-   O codigo e a chave, por isso nao pode ser alterado. */
+/* Altera uma copia e so grava no original se tudo passar  */
 static void alterar(Comando *c, Lista *pets, Lista *pessoas, Lista *tipos)
 {
     No *no = lista_buscar(pets, c->where_codigo);
@@ -97,15 +95,12 @@ static void remover(Comando *c, Lista *pets)
     printf("  Pet removido.\n");
 }
 
-/* O mostrar so recebe o registro (e a assinatura que a arvore exige), nao tem
-   como receber as listas nem a tabela por parametro. Entao o selecionar deixa
-   tudo isso aqui, guardado, enquanto o select roda. */
+/* O mostrar so recebe o registro */
 static Lista *pessoas_sel, *tipos_sel;
 static Tabela tab;
 
 /* Transforma um pet nas 4 celulas da tabela. Dono e tipo viram "nome (codigo)",
-   procurados nas listas (tipo um join). buf guarda os textos que nao existem
-   prontos na struct: [0] codigo, [1] dono, [2] tipo. "?" se nao achar. */
+   procurados nas listas (tipo um join). */
 static void celulas(Pet *p, char buf[][64], const char *cel[])
 {
     No *dono = lista_buscar(pessoas_sel, p->codigo_pes);
@@ -130,8 +125,7 @@ static void mostrar(void *dado)
     tab_linha(&tab, cel);
 }
 
-/* Mesmo esquema dos outros selects: 1a passada mede as colunas, 2a imprime
-   (direto ou pela arvore, se tiver order by nome). */
+/*select em dois passos */
 static void selecionar(Comando *c, Lista *pets, Lista *pessoas, Lista *tipos)
 {
     static const char *titulos[] = {"Codigo", "Nome", "Dono", "Tipo"};
@@ -156,15 +150,19 @@ static void selecionar(Comando *c, Lista *pets, Lista *pessoas, Lista *tipos)
     for (No *no = pets->ini; no; no = no->prox) {            /* 2a passada */
         Pet *p = no->dado;
         if (c->tem_where && p->codigo != c->where_codigo) continue;
-        if (c->ordenar) raiz = arvore_inserir(raiz, p->nome, p);
-        else            mostrar(p);
+        if (c->ordenar) {
+            if (!arvore_inserir(&raiz, p->nome, p)) {
+                arvore_liberar(raiz);
+                return;
+            }
+        } else mostrar(p);
     }
     arvore_percorrer(raiz, mostrar);
     arvore_liberar(raiz);
     tab_rodape(&tab, achou);
 }
 
-/* Unica funcao publica do modulo: despacha pela letra da operacao. */
+/*despacha pela letra da operacao. */
 void pet_executar(Comando *c, Lista *pets, Lista *pessoas, Lista *tipos)
 {
     if      (c->operacao == 'I') inserir(c, pets, pessoas, tipos);

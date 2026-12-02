@@ -2,9 +2,7 @@
 #include <string.h>
 #include "tabela.h"
 
-/* Conta caracteres, nao bytes. Em UTF-8 uma letra acentuada ocupa 2 bytes,
-   mas so o primeiro tem cara de comeco de caractere: os de continuacao sao
-   10xxxxxx (0x80 a 0xBF). Basta nao contar esses, senao a coluna desalinha. */
+/* Conta caracteres */
 static int tam_visual(const char *s)
 {
     int n = 0;
@@ -19,8 +17,7 @@ static const char *ou_traco(const char *txt)
     return *txt == '\0' ? "-" : txt;
 }
 
-/* Imprime o texto ocupando exatamente "larg" caracteres: completa com espaco
-   se sobrar, ou corta e poe "..." se nao couber. */
+/* imprime adequando ao tamanho da tabela */
 static void celula(const char *txt, int larg)
 {
     int n;
@@ -30,7 +27,7 @@ static void celula(const char *txt, int larg)
     if (n <= larg) {
         printf("%s%*s", txt, larg - n, "");
     } else {
-        /* anda ate larg-3 caracteres inteiros (pulando bytes de continuacao) */
+        /* anda ate larg-3 caracteres inteiros */
         const char *p = txt;
         for (int vistos = 0; *p && vistos < larg - 3; vistos++) {
             p++;
@@ -62,7 +59,7 @@ void tab_iniciar(Tabela *t, int ncols, const char *titulos[])
 }
 
 /* Olha uma linha e alarga as colunas que forem pequenas pra ela, ate o limite
-   de TAB_LARG_MAX. Precisa rodar em todas as linhas antes do cabecalho. */
+   de TAB_LARG_MAX.*/
 void tab_medir(Tabela *t, const char *celulas[])
 {
     for (int i = 0; i < t->ncols; i++) {

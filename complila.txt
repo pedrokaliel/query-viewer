@@ -1,1 +1,1 @@
-gcc -Wall -Wextra -Iinclude -o pets src/*.c
+chcp 65001 >nul && gcc -Wall -Wextra -Iinclude -finput-charset=UTF-8 -fexec-charset=UTF-8 -o mini-sql.exe src/*.c

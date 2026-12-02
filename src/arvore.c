@@ -1,26 +1,30 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "arvore.h"
 
 /* Insercao recursiva de arvore binaria de busca. Menor vai pra esquerda,
    maior ou igual pra direita. Guarda so ponteiros, nao copia nada. */
-NoArvore *arvore_inserir(NoArvore *raiz, const char *chave, void *dado)
+int arvore_inserir(NoArvore **raiz, const char *chave, void *dado)
 {
-    if (raiz == NULL) {
-        raiz = malloc(sizeof(NoArvore));
-        raiz->chave = chave;
-        raiz->dado = dado;
-        raiz->esq = raiz->dir = NULL;
-    } else if (strcmp(chave, raiz->chave) < 0) {
-        raiz->esq = arvore_inserir(raiz->esq, chave, dado);
+    if (*raiz == NULL) {
+        *raiz = malloc(sizeof(NoArvore));
+        if (*raiz == NULL) {
+            fprintf(stderr, "Erro: memoria insuficiente para ordenar os registros.\n");
+            return 0;
+        }
+        (*raiz)->chave = chave;
+        (*raiz)->dado = dado;
+        (*raiz)->esq = (*raiz)->dir = NULL;
+    } else if (strcmp(chave, (*raiz)->chave) < 0) {
+        return arvore_inserir(&(*raiz)->esq, chave, dado);
     } else {
-        raiz->dir = arvore_inserir(raiz->dir, chave, dado);
+        return arvore_inserir(&(*raiz)->dir, chave, dado);
     }
-    return raiz;
+    return 1;
 }
 
-/* Percurso em ordem (esq, no, dir): visita os nos em ordem alfabetica
-   e chama o callback em cada registro. */
+/* Percurso em ordem (esq, no, dir): visita os nos em ordem alfabetica. */
 void arvore_percorrer(NoArvore *raiz, void (*mostrar)(void *))
 {
     if (raiz == NULL) return;

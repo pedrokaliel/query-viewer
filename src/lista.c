@@ -4,12 +4,22 @@
 #include "lista.h"
 
 
-/* Guarda uma COPIA do registro (tam bytes), entao da pra passar variavel
-   local sem medo. Sempre entra no fim da lista. */
-void lista_inserir(Lista *l, void *dado)
+/* Guarda uma COPIA do registro Sempre entra no fim da lista. */
+int lista_inserir(Lista *l, void *dado)
 {
     No *no = malloc(sizeof(No));
+    if (no == NULL) {
+        fprintf(stderr, "Erro: memoria insuficiente para criar um registro.\n");
+        return 0;
+    }
+
     no->dado = malloc(l->tam);
+    if (no->dado == NULL) {
+        fprintf(stderr, "Erro: memoria insuficiente para armazenar um registro.\n");
+        free(no);
+        return 0;
+    }
+
     memcpy(no->dado, dado, l->tam);
 
     no->prox = NULL;
@@ -17,10 +27,10 @@ void lista_inserir(Lista *l, void *dado)
     if (l->fim) l->fim->prox = no;
     else        l->ini = no;
     l->fim = no;
+    return 1;
 }
 
-/* Desliga o no dos vizinhos (ajustando ini/fim se for uma ponta) e libera
-   os dois blocos: a copia do registro e o proprio no. */
+/* Desliga o no dos vizinhos */
 void lista_remover(Lista *l, No *no)
 {
     if (no->ant) no->ant->prox = no->prox;
@@ -31,8 +41,7 @@ void lista_remover(Lista *l, No *no)
     free(no);
 }
 
-/* Busca linear pelo codigo. Funciona pra qualquer struct porque o codigo
-   e sempre o primeiro campo, entao da pra ler como int direto. */
+/* Busca linear pelo codigo.  */
 No *lista_buscar(Lista *l, int codigo)
 {
     No *no = l->ini;
@@ -46,20 +55,33 @@ No *lista_buscar(Lista *l, int codigo)
 
 /* Monta a lista lendo registros de tam bytes ate o arquivo acabar.
    Na primeira execucao o arquivo nao existe e a lista fica vazia. */
-void lista_carregar(Lista *l, const char *arquivo, int tam)
+int lista_carregar(Lista *l, const char *arquivo, int tam)
 {
     FILE *f = fopen(arquivo, "rb");
-    void *registro = malloc(tam);
+    void *registro;
 
     l->ini = l->fim = NULL;
     l->tam = tam;
-    
-    if (f != NULL) {                       /* na 1a execucao o arquivo nao existe */
-        while (fread(registro, tam, 1, f) == 1)
-            lista_inserir(l, registro);
+
+    if (f == NULL) return 1;               /* na 1a execucao o arquivo nao existe */
+
+    registro = malloc(tam);
+    if (registro == NULL) {
+        fprintf(stderr, "Erro: memoria insuficiente ao carregar %s.\n", arquivo);
         fclose(f);
+        return 0;
     }
+
+    while (fread(registro, tam, 1, f) == 1) {
+        if (!lista_inserir(l, registro)) {
+            free(registro);
+            fclose(f);
+            return 0;
+        }
+    }
+    fclose(f);
     free(registro);
+    return 1;
 }
 
 /* Reescreve o arquivo inteiro com o estado atual da lista. */
@@ -75,8 +97,7 @@ void lista_salvar(Lista *l, const char *arquivo)
     fclose(f);
 }
 
-/* Devolve toda a memoria da lista: pra cada no, a copia do registro e o
-   proprio no. So e chamada no fim do programa, depois de salvar. */
+/*limpa a lista toda */
 void lista_liberar(Lista *l)
 {
     No *no = l->ini;

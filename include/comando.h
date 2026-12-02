@@ -30,7 +30,7 @@ typedef struct {
     NoFila *ini, *fim;
 } Fila;
 
-void fila_enfileirar(Fila *f, Comando *c);
+int fila_enfileirar(Fila *f, Comando *c);
 
 int  fila_desenfileirar(Fila *f, Comando *saida);   /* 0 se a fila esta vazia */
 

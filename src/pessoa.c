@@ -8,9 +8,7 @@
 #include "pet.h"
 
 
-/* Copia o texto pro campo, mas so se couber inteiro. Com strncpy o valor era
-   cortado em silencio ANTES da validacao: "04/10/20022" virava "04/10/2002" e
-   passava. Agora valor grande demais e recusado, nao cortado. */
+/* Copia o texto pro campo, mas so se couber inteiro. */
 static int copiar(char *dest, size_t tam, const char *valor)
 {
     if (strlen(valor) >= tam) return 0;
@@ -19,7 +17,7 @@ static int copiar(char *dest, size_t tam, const char *valor)
 }
 
 /* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe (ou, na
-   data, se o valor nao cabe no campo). */
+   data, se o valor nao cabe no campo) */
 static int preencher(Pessoa *p, const char *campo, const char *valor)
 {
     if      (strcmp(campo, "codigo") == 0)          p->codigo = atoi(valor);
@@ -50,9 +48,7 @@ static int data_valida(const char *d)
     /* hoje e a data viram um numero aaaammdd, comparar fica um <= so */
     int ate_hoje = ano_hoje * 10000 + (hoje->tm_mon + 1) * 100 + hoje->tm_mday;
 
-    /* O %d aceita espaco e sinal (" 4/10/2002", "+4/10/2002" tinham 10
-       caracteres e passavam), entao antes do sscanf confere caractere por
-       caractere: digitos nas posicoes certas e barras no 3o e no 6o. */
+    /* confere se tem lixo no meio da data */
     if (strlen(d) != 10) return 0;
     for (int i = 0; i < 10; i++) {
         if (i == 2 || i == 5) { if (d[i] != '/') return 0; }
@@ -69,9 +65,7 @@ static int data_valida(const char *d)
     return ano * 10000 + mes * 100 + dia <= ate_hoje;
 }
 
-/* So letras e espaco, e precisa ter pelo menos uma letra: antes "   " passava
-   (o nome nao era vazio e espaco era permitido) e a pessoa ficava sem nome.
-   Byte >= 128 e pedaco de letra acentuada em UTF-8, entao conta como letra. */
+/* validação de nome. aceita letra, espaço e acentos*/
 static int nome_valido(const char *s)
 {
     int tem_letra = 0;
@@ -116,12 +110,11 @@ static void inserir(Comando *c, Lista *pessoas)
         printf("  Erro: %s.\n", erro);
         return;
     }
-    lista_inserir(pessoas, &p);
+    if (!lista_inserir(pessoas, &p)) return;
     printf("  Pessoa inserida.\n");
 }
 
-/* Altera uma copia e so grava no original se tudo passar (tudo ou nada).
-   O codigo e a chave, por isso nao pode ser alterado. */
+/* Altera uma copia e so grava no original se tudo passar . */
 static void alterar(Comando *c, Lista *pessoas)
 {
     No *no = lista_buscar(pessoas, c->where_codigo);
@@ -166,12 +159,10 @@ static void remover(Comando *c, Lista *pessoas, Lista *pets)
     printf("  Pessoa removida.\n");
 }
 
-/* Tabela do select. Fica no arquivo (static) porque o mostrar e chamado pela
-   arvore e so recebe o registro, nao da pra passar a tabela por parametro. */
+/* Tabela do select.  */
 static Tabela tab;
 
-/* Transforma uma pessoa nas 5 celulas de texto da tabela. O codigo e int e
-   precisa virar string em algum lugar: usa o buffer "cod" que quem chama empresta. */
+/* Transforma uma pessoa nas 5 celulas de texto da tabela. */
 static void celulas(Pessoa *p, char *cod, const char *cel[])
 {
     snprintf(cod, 12, "%d", p->codigo);
@@ -182,7 +173,7 @@ static void celulas(Pessoa *p, char *cod, const char *cel[])
     cel[4] = p->endereco;
 }
 
-/* Recebe void* pra bater com o callback da arvore. Imprime uma linha da tabela. */
+/*  Imprime uma linha da tabela. */
 static void mostrar(void *dado)
 {
     char cod[12];
@@ -193,9 +184,11 @@ static void mostrar(void *dado)
 }
 
 /* Select em tabela, com duas passadas pela lista:
-   1a) so mede a largura das colunas (tem que ver todas as linhas antes de
+
+   1º) so mede a largura das colunas (tem que ver todas as linhas antes de
        desenhar o cabecalho);
-   2a) imprime. Sem order by imprime direto, na ordem da lista. Com order by
+       
+   2º) imprime. Sem order by imprime direto, na ordem da lista. Com order by
        joga os registros numa arvore (chave = nome) e imprime em ordem, sem
        mexer na lista. */
 static void selecionar(Comando *c, Lista *pessoas)
@@ -219,8 +212,12 @@ static void selecionar(Comando *c, Lista *pessoas)
     for (No *no = pessoas->ini; no; no = no->prox) {         /* 2a passada */
         Pessoa *p = no->dado;
         if (c->tem_where && p->codigo != c->where_codigo) continue;
-        if (c->ordenar) raiz = arvore_inserir(raiz, p->nome, p);
-        else            mostrar(p);
+        if (c->ordenar) {
+            if (!arvore_inserir(&raiz, p->nome, p)) {
+                arvore_liberar(raiz);
+                return;
+            }
+        } else mostrar(p);
     }
     arvore_percorrer(raiz, mostrar);
     arvore_liberar(raiz);

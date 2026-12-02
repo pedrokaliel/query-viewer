@@ -6,14 +6,20 @@
 
 
 /* Entra no fim da fila. O comando e copiado pro no. */
-void fila_enfileirar(Fila *f, Comando *c)
+int fila_enfileirar(Fila *f, Comando *c)
 {
     NoFila *no = malloc(sizeof(NoFila));
+    if (no == NULL) {
+        fprintf(stderr, "Erro: memoria insuficiente para enfileirar o comando.\n");
+        return 0;
+    }
+
     no->cmd = *c;
     no->prox = NULL;
     if (f->fim) f->fim->prox = no;
     else        f->ini = no;
     f->fim = no;
+    return 1;
 }
 
 /* Tira do inicio. Devolve 0 se a fila ja estava vazia. */
@@ -50,9 +56,7 @@ static void tirar_aspas(char *s)
     }
 }
 
-/* Divide a lista nas virgulas, ignorando as que estao dentro de aspas
-   (ex: "1, 'rua b, nr 2', 3" da 3 itens). Devolve a quantidade, ou -1
-   se passar de MAX_CAMPOS. Cada item sai aparado, mas ainda com aspas. */
+/* Divide a lista nas virgulas, ignorando as que estao dentro de aspas*/
 static int separar(const char *texto, char itens[][TAM_TEXTO])
 {
     int qtd = 0, j = 0, aspas = 0;
@@ -73,9 +77,7 @@ static int separar(const char *texto, char itens[][TAM_TEXTO])
     return qtd;
 }
 
-/* Campo que comeca com "codigo" so aceita numero (1 a 9 digitos). Antes o atoi
-   aceitava "8x" como 8 e estourava com numero muito grande. Fica aqui porque
-   assim vale pras tres tabelas de uma vez. */
+/* Campo que comeca com "codigo" so aceita numero (1 a 9 digitos). */
 static int codigos_ok(Comando *c)
 {
     for (int i = 0; i < c->qtd; i++) {
@@ -89,7 +91,7 @@ static int codigos_ok(Comando *c)
 }
 
 /* Em cada sscanf, o %n guarda quantos caracteres foram lidos; so e > 0 se o
-   comando casou com o formato inteiro. Depois conferimos se nao sobrou nada. */
+comando casou com o formato inteiro. Depois conferimos se nao sobrou nada. */
 
 /* insert into tabela (campos) values (valores)
    O %n guarda quantos caracteres o sscanf consumiu. Fica 0 se o formato
@@ -153,12 +155,7 @@ static int validar_delete(Comando *c, const char *t)
 }
 
 
-/* Quatro formas, testadas da mais longa pra mais curta, com n zerado
-   entre as tentativas:
-     select * from T where codigo = N order by nome
-     select * from T where codigo = N
-     select * from T order by nome
-     select * from T */
+/* Quatro formas, testadas da mais longa pra mais curta */
 static int validar_select(Comando *c, const char *t)
 {
     int n = 0;
@@ -180,9 +177,7 @@ static int validar_select(Comando *c, const char *t)
 }
 
 
-/* Validacao sintatica: confere a forma do comando e se a tabela existe,
-   preenchendo o Comando (operacao, tabela, campos, where...). Trabalha numa
-   copia pra descricao original continuar intacta pro main imprimir. */
+/* Validacao sintatica */
 int validar_comando(Comando *c)
 {
     char t[TAM_DESC];

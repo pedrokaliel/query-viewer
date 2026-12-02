@@ -9,7 +9,7 @@ typedef struct NoArvore {
     struct NoArvore *esq, *dir;
 } NoArvore;
 
-NoArvore *arvore_inserir(NoArvore *raiz, const char *chave, void *dado);
+int arvore_inserir(NoArvore **raiz, const char *chave, void *dado);
 void arvore_percorrer(NoArvore *raiz, void (*mostrar)(void *));   /* em ordem */
 void arvore_liberar(NoArvore *raiz);
 

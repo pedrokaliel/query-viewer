@@ -5,8 +5,7 @@
 #include "tabela.h"
 #include "pet.h"
 
-/* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe.
-   "nome" e "descricao" sao sinonimos. */
+/* Grava um par campo/valor na struct. Devolve 0 se o campo nao existe. */
 static int preencher(TipoPet *t, const char *campo, const char *valor)
 {
     if      (strcmp(campo, "codigo") == 0)    t->codigo = atoi(valor);
@@ -44,12 +43,11 @@ static void inserir(Comando *c, Lista *tipos)
         printf("  Erro: %s.\n", erro);
         return;
     }
-    lista_inserir(tipos, &t);
+    if (!lista_inserir(tipos, &t)) return;
     printf("  Tipo de pet inserido.\n");
 }
 
-/* Altera uma copia e so grava no original se tudo passar (tudo ou nada).
-   O codigo e a chave, por isso nao pode ser alterado. */
+/* Altera uma copia e so grava no original se tudo passar  */
 static void alterar(Comando *c, Lista *tipos)
 {
     No *no = lista_buscar(tipos, c->where_codigo);
@@ -100,10 +98,10 @@ static void remover(Comando *c, Lista *tipos, Lista *pets)
     printf("  Tipo de pet removido.\n");
 }
 
-/* Tabela do select (static porque o mostrar so recebe o registro, vindo da arvore). */
+/* Tabela do select . */
 static Tabela tab;
 
-/* Transforma um tipo nas 2 celulas da tabela. "cod" e o buffer pro codigo virar texto. */
+/* Transforma um tipo nas 2 celulas da tabela.  */
 static void celulas(TipoPet *t, char *cod, const char *cel[])
 {
     snprintf(cod, 12, "%d", t->codigo);
@@ -121,8 +119,7 @@ static void mostrar(void *dado)
     tab_linha(&tab, cel);
 }
 
-/* Mesmo esquema do select de pessoa: 1a passada mede as colunas, 2a imprime.
-   O "nome" do tipo e a descricao, entao e ela a chave da arvore no order by. */
+/* select em duas passadas */
 static void selecionar(Comando *c, Lista *tipos)
 {
     static const char *titulos[] = {"Codigo", "Descricao"};
@@ -144,15 +141,19 @@ static void selecionar(Comando *c, Lista *tipos)
     for (No *no = tipos->ini; no; no = no->prox) {           /* 2a passada */
         TipoPet *t = no->dado;
         if (c->tem_where && t->codigo != c->where_codigo) continue;
-        if (c->ordenar) raiz = arvore_inserir(raiz, t->descricao, t);
-        else            mostrar(t);
+        if (c->ordenar) {
+            if (!arvore_inserir(&raiz, t->descricao, t)) {
+                arvore_liberar(raiz);
+                return;
+            }
+        } else mostrar(t);
     }
     arvore_percorrer(raiz, mostrar);
     arvore_liberar(raiz);
     tab_rodape(&tab, achou);
 }
 
-/* Unica funcao publica do modulo: despacha pela letra da operacao. */
+/*despacha pela letra da operacao. */
 void tipo_pet_executar(Comando *c, Lista *tipos, Lista *pets)
 {
     if      (c->operacao == 'I') inserir(c, tipos);

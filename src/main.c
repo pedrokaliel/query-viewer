@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <locale.h>
 #include "lista.h"
 #include "comando.h"
 #include "pessoa.h"
@@ -11,9 +12,7 @@
 #define ARQ_TIPOS_PET "data/tipos_pet.bin"
 #define ARQ_PETS      "data/pets.bin"
 
-/* Moldura do menu. So ASCII (+ = |) pra aparecer certo em qualquer terminal.
-   Sao 42 caracteres entre as barras, e toda linha do menu tem que ter esse
-   mesmo tamanho pra moldura nao entortar. */
+/* Moldura do menu.*/
 #define MOLDURA "+==========================================+\n"
 
 /* Desenha o menu. O que cada opcao faz esta no loop do main. */
@@ -31,9 +30,7 @@ static void mostrar_menu(void)
     printf("Escolha: ");
 }
 
-/* Le uma linha e converte em numero. Usa fgets em vez de scanf pra nao travar
-   quando digitam letra: devolve -1 se nao for numero (o main mostra "opcao
-   invalida") e 0 se a entrada acabou (tratado como "sair"). */
+/* Le uma linha e converte em numero. */
 static int ler_opcao(void)
 {
     char buf[32], *fim;
@@ -46,8 +43,7 @@ static int ler_opcao(void)
 }
 
 /* Le os comandos (de arquivo ou do teclado) e enfileira um por linha.
-   Nao valida nada aqui, so coleta. "ordem" guarda a posicao no script.
-   modo 1 = arquivo, 2 = teclado (a escolha ja foi feita no menu). */
+   Nao valida nada aqui, so coleta. "ordem" guarda a posicao no script. */
 static void ler_script(Fila *fila, int modo)
 {
     char linha[TAM_DESC], nome_arquivo[100];
@@ -76,13 +72,12 @@ static void ler_script(Fila *fila, int modo)
         }
         c.ordem = ordem++;
         strcpy(c.descricao, linha);
-        fila_enfileirar(fila, &c);
+        if (!fila_enfileirar(fila, &c)) break;
     }
     if (entrada != stdin) fclose(entrada);
 }
 
-/* Esvazia a fila geral: descarta os invalidos e manda cada valido
-   pra fila da sua tabela. */
+/* Esvazia a fila geral: descarta os invalidos e manda cada valido pra fila da sua tabela. */
 static void separar_comandos(Fila *fila, Fila *f_pessoa, Fila *f_tipo, Fila *f_pet)
 {
     Comando c;
@@ -99,9 +94,7 @@ static void separar_comandos(Fila *fila, Fila *f_pessoa, Fila *f_tipo, Fila *f_p
     }
 }
 
-/* Devolve a fila cujo primeiro comando tem a menor "ordem". Como cada
-   fila ja esta em ordem, comparar as tres frentes basta pra executar tudo
-   na sequencia original do script (tipo um merge). */
+/* Devolve a fila cujo primeiro comando tem a menor "ordem".  */
 static Fila *proxima_fila(Fila *f_pessoa, Fila *f_tipo, Fila *f_pet)
 {
     Fila *filas[3] = {f_pessoa, f_tipo, f_pet};
@@ -115,9 +108,7 @@ static Fila *proxima_fila(Fila *f_pessoa, Fila *f_tipo, Fila *f_pet)
     return escolhida;
 }
 
-/* Executa o que sobrou nas tres filas, sempre pegando o comando mais antigo
-   (proxima_fila) e entregando pro modulo da tabela dele. Era o "passo 3" do
-   main, separado pra poder rodar de novo a cada script do menu. */
+/* Executa o que sobrou nas tres filas, sempre pegando o comando mais antigo */
 static void executar_filas(Fila *f_pessoa, Fila *f_tipo, Fila *f_pet,
                            Lista *pessoas, Lista *tipos, Lista *pets)
 {
@@ -137,10 +128,7 @@ static void executar_filas(Fila *f_pessoa, Fila *f_tipo, Fila *f_pet,
     }
 }
 
-/* Opcao 3: esvazia as tres listas. Pergunta antes porque nao tem volta. Os
-   arquivos .bin so mudam quando salvar e sair (opcao 0), igual a qualquer
-   outra alteracao. A lista continua valida depois do lista_liberar (fica
-   vazia, com o mesmo tamanho de registro), entao da pra inserir de novo. */
+/* Opcao 3: esvazia as tres listas. Pergunta antes porque nao tem volta.  */
 static void limpar_tabelas(Lista *pessoas, Lista *tipos, Lista *pets)
 {
     char resp[8];
@@ -156,9 +144,7 @@ static void limpar_tabelas(Lista *pessoas, Lista *tipos, Lista *pets)
     printf("Tabelas limpas. Os arquivos so sao atualizados ao salvar e sair (opcao 0).\n");
 }
 
-/* Opcao 4: mostra o que esta carregado agora, sem escrever script. Monta um
-   "select *" de mentira (Comando zerado: sem where, sem order by) e entrega
-   pro modulo da tabela, que ja sabe desenhar a propria tabela. */
+/* Opcao 4: mostra o que esta carregado agora, sem escrever script. */
 static void visualizar_tabelas(Lista *pessoas, Lista *tipos, Lista *pets)
 {
     Comando c = {0};
@@ -177,22 +163,30 @@ static void visualizar_tabelas(Lista *pessoas, Lista *tipos, Lista *pets)
     if (op == 3 || op == 4) { printf("\n[pet]\n");      pet_executar(&c, pets, pessoas, tipos); }
 }
 
-/* O programa em 3 etapas: carrega as listas, mostra o menu ate escolher
-   sair (cada script lido passa por ler -> validar/separar -> executar) e
-   grava tudo de volta nos arquivos. */
+/* Fluxo Principal */
 int main(void)
 {
-    Lista pessoas, tipos, pets;
+    Lista pessoas = {0}, tipos = {0}, pets = {0};
     Fila fila = {0}, fila_pessoa = {0}, fila_tipo = {0}, fila_pet = {0};
     int opcao;
 
+    if (setlocale(LC_ALL, "Portuguese_Brazil.65001") == NULL) {
+        fprintf(stderr, "Erro: nao foi possivel configurar a localidade pt-BR UTF-8.\n");
+        return EXIT_FAILURE;
+    }
+
     /* 1. monta as listas a partir dos arquivos */
-    lista_carregar(&pessoas, ARQ_PESSOAS, sizeof(Pessoa));
-    lista_carregar(&tipos, ARQ_TIPOS_PET, sizeof(TipoPet));
-    lista_carregar(&pets, ARQ_PETS, sizeof(Pet));
+    if (!lista_carregar(&pessoas, ARQ_PESSOAS, sizeof(Pessoa)) ||
+        !lista_carregar(&tipos, ARQ_TIPOS_PET, sizeof(TipoPet)) ||
+        !lista_carregar(&pets, ARQ_PETS, sizeof(Pet))) {
+        lista_liberar(&pessoas);
+        lista_liberar(&tipos);
+        lista_liberar(&pets);
+        return EXIT_FAILURE;
+    }
 
     /* 2. menu: repete ate escolher 0. As filas sempre terminam vazias no fim
-          de cada script, entao as mesmas variaveis servem pra proxima rodada */
+        de cada script, entao as mesmas variaveis servem pra proxima rodada */
     do {
         mostrar_menu();
         opcao = ler_opcao();
